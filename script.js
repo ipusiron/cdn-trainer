@@ -239,7 +239,16 @@ document.querySelectorAll('#configForm input, input[name="scenario"]').forEach((
   input.addEventListener('change', renderCurrent);
 });
 reducedMotion.addEventListener('change', renderCurrent);
-window.addEventListener('pagehide', stopAnimation);
+let interrupted = false;
+window.addEventListener('pagehide', (event) => {
+  interrupted = event.persisted && animationFrame !== null;
+  stopAnimation();
+});
+window.addEventListener('pageshow', (event) => {
+  const replay = event.persisted && interrupted;
+  interrupted = false;
+  if (replay) renderCurrent();
+});
 
 // パターン一覧表のトグル機能
 document.getElementById('patternToggle').addEventListener('click', function() {

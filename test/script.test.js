@@ -13,6 +13,40 @@ test('UI uses DOM construction and cancelable animation, without legacy renderin
   assert.doesNotMatch(source, /\.style\./);
 });
 
+test('history restoration restarts only an interrupted diagram once', () => {
+  const window = new EventTarget();
+  window.matchMedia = () => new EventTarget();
+  const document = new EventTarget();
+  document.querySelectorAll = () => [];
+  document.getElementById = () => Object.assign(new EventTarget(), { querySelector: () => new EventTarget() });
+  const cancelled = [];
+  let replays = 0;
+  const context = vm.createContext({
+    window, document, CdnMessages: {}, CdnI18n: { EVENT: 'language-change', init() {} },
+    cancelAnimationFrame: id => cancelled.push(id), replay: () => { replays++; }
+  });
+  vm.runInContext(source, context);
+  vm.runInContext('renderCurrent = replay;', context);
+  function transition(type, persisted) {
+    window.dispatchEvent(Object.assign(new Event(type), { persisted }));
+  }
+  transition('pageshow', false);
+  transition('pagehide', true);
+  transition('pageshow', true);
+  assert.equal(replays, 0);
+  vm.runInContext('animationFrame = 0;', context);
+  transition('pagehide', true);
+  assert.deepEqual(cancelled, [0]);
+  transition('pageshow', true);
+  assert.equal(replays, 1);
+  transition('pageshow', true);
+  vm.runInContext('animationFrame = 7;', context);
+  transition('pagehide', false);
+  transition('pageshow', false);
+  assert.equal(replays, 1);
+  assert.deepEqual(cancelled, [0, 7]);
+});
+
 test('every localStorage operation is inside try/catch', () => {
   // The saved theme is read in theme-init.js (in <head>) and written in script.js.
   const themeInit = fs.readFileSync(path.join(__dirname, '../theme-init.js'), 'utf8');
